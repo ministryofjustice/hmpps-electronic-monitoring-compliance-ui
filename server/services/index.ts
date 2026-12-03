@@ -4,6 +4,7 @@ import logger from '../../logger'
 import config from '../config'
 import RuleConfigurationService from './ruleConfigurationService'
 import DeviceComplianceService from './deviceComplianceService'
+import MetricsService from '../metrics/metricsService'
 
 export const services = () => {
   const { applicationInfo, complianceApiClient } = dataAccess()
@@ -15,6 +16,7 @@ export const services = () => {
     auditService,
     deviceComplianceService: new DeviceComplianceService(complianceApiClient),
     ruleConfigurationService: new RuleConfigurationService(complianceApiClient),
+    metricsService: new MetricsService(complianceApiClient),
   }
 }
 

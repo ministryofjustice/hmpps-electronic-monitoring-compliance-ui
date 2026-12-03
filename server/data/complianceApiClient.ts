@@ -7,6 +7,9 @@ import { DeviceComplianceList } from '../types/deviceComplianceList'
 import { DeviceCompliance } from '../types/deviceCompliance'
 import { RuleConfiguration } from '../types/ruleConfiguration'
 import { RuleConfigurationRequest } from '../types/ruleConfigurationRequest'
+import { MetricDefinition } from '../metrics/metricDefinition'
+import { MetricQuery } from '../metrics/metricQuery'
+import { MetricResult } from '../metrics/metricResult'
 
 export default class ComplianceApiClient extends RestClient {
   constructor(authenticationClient: AuthenticationClient) {
@@ -81,6 +84,30 @@ export default class ComplianceApiClient extends RestClient {
       {
         path: `/v1/rule-configurations/${id}`,
         data: request,
+      },
+      asSystem(),
+    )
+  }
+
+  getMetrics(): Promise<MetricDefinition[]> {
+    return this.get(
+      {
+        path: '/v1/metrics',
+      },
+      asSystem(),
+    )
+  }
+
+  getMetric(query: MetricQuery): Promise<MetricResult> {
+    return this.get(
+      {
+        path: `/v1/metrics/${encodeURIComponent(query.metricId)}`,
+        query: {
+          activationId: query.activationId,
+          from: query.from,
+          to: query.to,
+          ...(query.period ? { period: query.period } : {}),
+        },
       },
       asSystem(),
     )

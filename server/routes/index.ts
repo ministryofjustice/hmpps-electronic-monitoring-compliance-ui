@@ -5,6 +5,7 @@ import auditSearchRequest from '../middleware/auditSearchRequest'
 
 import ruleConfigurationsRoutes from './ruleConfigurations'
 import deviceComplianceRoutes from './deviceCompliance'
+import metricsRoutes from '../metrics'
 
 export enum Page {
   EXAMPLE_PAGE = 'EXAMPLE_PAGE',
@@ -29,6 +30,7 @@ export default function routes(services: Services): Router {
 
   router.use('/device-compliance', deviceComplianceRoutes(services.deviceComplianceService))
   router.use('/rule-configurations', ruleConfigurationsRoutes(services.ruleConfigurationService))
+  router.use('/metrics', metricsRoutes(services))
 
   return router
 }
