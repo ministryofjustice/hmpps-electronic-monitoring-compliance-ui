@@ -302,4 +302,115 @@ describe('ComplianceApiClient', () => {
       expect(response).toEqual(updated)
     })
   })
+
+  describe('getMetrics', () => {
+    it('should retrieve available metrics', async () => {
+      const metrics = [
+        {
+          id: 'battery-percentage',
+          name: 'Battery percentage',
+          unit: 'PERCENTAGE',
+          dimensions: [
+            {
+              name: 'activationId',
+              displayName: 'Device activation ID',
+            },
+          ],
+        },
+      ]
+
+      nock(config.apis.complianceApi.url).get('/v1/metrics').reply(200, metrics)
+
+      expect(await complianceApiClient.getMetrics()).toEqual(metrics)
+    })
+  })
+
+  describe('getMetric', () => {
+    const query = {
+      metricId: 'battery-percentage',
+      activationId: '12345',
+      from: '2026-12-03T10:00:00.000Z',
+      to: '2026-12-03T10:02:00.000Z',
+    }
+
+    const result = {
+      metricId: 'battery-percentage',
+      activationId: 12345,
+      unit: 'PERCENTAGE',
+      from: query.from,
+      to: query.to,
+      period: null,
+      datapoints: [
+        {
+          timestamp: '2026-12-03T10:00:15Z',
+          value: 25,
+        },
+      ],
+    }
+
+    it('should retrieve raw metric datapoints', async () => {
+      nock(config.apis.complianceApi.url)
+        .get('/v1/metrics/battery-percentage')
+        .query({
+          activationId: query.activationId,
+          from: query.from,
+          to: query.to,
+        })
+        .reply(200, result)
+
+      expect(await complianceApiClient.getMetric(query)).toEqual(result)
+    })
+
+    it('should retrieve sampled metric datapoints', async () => {
+      const sampledResult = {
+        ...result,
+        period: 'PT1M',
+        datapoints: [
+          {
+            timestamp: '2026-12-03T10:00:00Z',
+            value: 25,
+          },
+          {
+            timestamp: '2026-12-03T10:01:00Z',
+            value: null,
+          },
+        ],
+      }
+
+      nock(config.apis.complianceApi.url)
+        .get('/v1/metrics/battery-percentage')
+        .query({
+          activationId: query.activationId,
+          from: query.from,
+          to: query.to,
+          period: 'PT1M',
+        })
+        .reply(200, sampledResult)
+
+      expect(
+        await complianceApiClient.getMetric({
+          ...query,
+          period: 'PT1M',
+        }),
+      ).toEqual(sampledResult)
+    })
+
+    it('should omit an empty period from the API request', async () => {
+      nock(config.apis.complianceApi.url)
+        .get('/v1/metrics/battery-percentage')
+        .query({
+          activationId: query.activationId,
+          from: query.from,
+          to: query.to,
+        })
+        .reply(200, result)
+
+      expect(
+        await complianceApiClient.getMetric({
+          ...query,
+          period: '',
+        }),
+      ).toEqual(result)
+    })
+  })
 })

@@ -1,0 +1,172 @@
+{% extends "partials/layout.njk" %}
+
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/details/macro.njk" import govukDetails %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+
+{% set pageTitle = "Metrics" %}
+{% set currentNavigation = "metrics" %}
+
+{% block content %}
+
+  <h1 class="govuk-heading-xl">Metric explorer</h1>
+
+  <p class="govuk-body">
+    View metrics for a device activation.
+  </p>
+
+  <form method="get" action="/metrics">
+
+    {{ govukSelect({
+      id: "metricId",
+      name: "metricId",
+      label: {
+        text: "Metric"
+      },
+      items: metricOptions,
+      errorMessage: { text: validationErrors.metricId } if validationErrors.metricId
+    }) }}
+
+    {{ govukInput({
+      id: "activationId",
+      name: "activationId",
+      label: {
+        text: "Device activation ID"
+      },
+      classes: "govuk-input--width-10",
+      inputmode: "numeric",
+      errorMessage: { text: validationErrors.activationId } if validationErrors.activationId,
+      value: activationId
+    }) }}
+
+    <div class="govuk-grid-row">
+      <div class="govuk-grid-column-one-half">
+
+        {{ govukInput({
+          id: "from",
+          name: "from",
+          type: "datetime-local",
+          label: {
+            text: "From (UTC)"
+          },
+          attributes: {
+            step: "1"
+          },
+          errorMessage: { text: validationErrors.from } if validationErrors.from,
+          value: from
+        }) }}
+
+      </div>
+
+      <div class="govuk-grid-column-one-half">
+
+        {{ govukInput({
+          id: "to",
+          name: "to",
+          type: "datetime-local",
+          label: {
+            text: "To (UTC)"
+          },
+          attributes: {
+            step: "1"
+          },
+          errorMessage: { text: validationErrors.to } if validationErrors.to,
+          value: to
+        }) }}
+
+      </div>
+    </div>
+
+    {{ govukSelect({
+      id: "period",
+      name: "period",
+      label: {
+        text: "Period"
+      },
+      items: periodOptions,
+      errorMessage: { text: validationErrors.period } if validationErrors.period
+    }) }}
+
+    <button type="submit" class="govuk-button" value="true" name="view" data-module="govuk-button">
+      View metric
+    </button>
+
+  </form>
+
+  {% if result %}
+
+    <hr class="govuk-section-break
+               govuk-section-break--l
+               govuk-section-break--visible">
+
+    <h2 class="govuk-heading-l">
+      {{ selectedMetric.name }}
+    </h2>
+
+    <p class="govuk-body">
+      Device activation {{ result.activationId }}
+    </p>
+
+    {% if result.datapoints.length %}
+
+      <div class="metric-chart">
+        <canvas
+          id="metric-chart"
+          role="img"
+          aria-label="{{ selectedMetric.name }} over time"
+          data-metric="{{ result | dump | escape }}"
+          data-metric-name="{{ selectedMetric.name }}"
+        ></canvas>
+      </div>
+
+      {% set datapointsHtml %}
+        <table class="govuk-table">
+          <thead class="govuk-table__head">
+            <tr class="govuk-table__row">
+              <th scope="col" class="govuk-table__header">
+                Timestamp (UTC)
+              </th>
+              <th scope="col"
+                  class="govuk-table__header govuk-table__header--numeric">
+                Value
+              </th>
+            </tr>
+          </thead>
+
+          <tbody class="govuk-table__body">
+            {% for datapoint in result.datapoints %}
+              <tr class="govuk-table__row">
+                <td class="govuk-table__cell">
+                  {{ datapoint.timestamp }}
+                </td>
+                <td class="govuk-table__cell govuk-table__cell--numeric">
+                  {% if datapoint.value == null %}
+                    No data
+                  {% else %}
+                    {{ datapoint.value }}
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endset %}
+
+      {{ govukDetails({
+        summaryText: "View datapoints",
+        html: datapointsHtml
+      }) }}
+
+    {% else %}
+
+      <p class="govuk-body">
+        There are no datapoints for the selected time range.
+      </p>
+
+    {% endif %}
+
+  {% endif %}
+
+{% endblock %}
