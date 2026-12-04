@@ -5,6 +5,7 @@ import MetricsService from './metricsService'
 import type { MetricDefinition } from './metricDefinition'
 import ComplianceApiClient from '../data/complianceApiClient'
 import { AuthenticationClient } from '../data'
+import type { MetricResult } from './metricResult'
 
 jest.mock('../data/complianceApiClient')
 
@@ -22,6 +23,29 @@ describe('MetricsController', () => {
       ],
     },
   ]
+
+  const metricResult: MetricResult = {
+    metricId: 'battery-percentage',
+    activationId: 12345,
+    unit: 'PERCENTAGE',
+    from: '2026-12-03T10:00:00.000Z',
+    to: '2026-12-03T10:03:00.000Z',
+    period: 'PT1M',
+    datapoints: [
+      {
+        timestamp: '2026-12-03T10:00:00Z',
+        value: 25,
+      },
+      {
+        timestamp: '2026-12-03T10:01:00Z',
+        value: null,
+      },
+      {
+        timestamp: '2026-12-03T10:02:00Z',
+        value: 0,
+      },
+    ],
+  }
 
   const validQuery = {
     metricId: 'battery-percentage',
@@ -45,6 +69,7 @@ describe('MetricsController', () => {
     metricsService = new MetricsService(mockRestClient)
 
     mockRestClient.getMetrics.mockResolvedValue(metrics)
+    mockRestClient.getMetric.mockResolvedValue(metricResult)
 
     controller = new MetricsController(metricsService)
   })
@@ -368,6 +393,169 @@ describe('MetricsController', () => {
 
       await expect(controller.view(req, res, next)).rejects.toThrow('API unavailable')
 
+      expect(res.render).not.toHaveBeenCalled()
+    })
+
+    it('should not retrieve metric datapoints on initial load', async () => {
+      // Given a request with no query parameters
+      const req = createMockRequest()
+      const res = createMockResponse()
+      const next = jest.fn()
+
+      // When the controller view method is called
+      await controller.view(req, res, next)
+
+      // Then the metrics service should not be called
+      expect(mockRestClient.getMetric).not.toHaveBeenCalled()
+
+      // And the response should render the index page with undefined result, selectedMetric, and validationErrors
+      expect(res.render).toHaveBeenCalledWith(
+        'pages/metrics/index',
+        expect.objectContaining({
+          result: undefined,
+          selectedMetric: undefined,
+          validationErrors: undefined,
+        }),
+      )
+    })
+
+    it('should not retrieve metric datapoints when the form has not been submitted', async () => {
+      // Given a request with valid query parameters
+      const req = createMockRequest({
+        query: {
+          ...validQuery,
+          view: 'false',
+        },
+      })
+      const res = createMockResponse()
+      const next = jest.fn()
+
+      // When the controller view method is called with view set to 'false'
+      await controller.view(req, res, next)
+
+      // Then the metrics service should not be called
+      expect(mockRestClient.getMetric).not.toHaveBeenCalled()
+
+      // And the response should render the index page without data
+      expect(res.render).toHaveBeenCalledWith(
+        'pages/metrics/index',
+        expect.objectContaining({
+          result: undefined,
+          selectedMetric: undefined,
+          validationErrors: undefined,
+        }),
+      )
+    })
+
+    it('should not retrieve metric datapoints when validation fails', async () => {
+      // Given a request with invalid query parameters
+      const req = createMockRequest({
+        query: {
+          ...validQuery,
+          activationId: '',
+        },
+      })
+      const res = createMockResponse()
+      const next = jest.fn()
+
+      // When the controller view method is called
+      await controller.view(req, res, next)
+
+      // Then the metrics service should not be called
+      expect(mockRestClient.getMetric).not.toHaveBeenCalled()
+
+      // And the response should render the index page with validation errors
+      expect(res.render).toHaveBeenCalledWith(
+        'pages/metrics/index',
+        expect.objectContaining({
+          result: undefined,
+          selectedMetric: undefined,
+          validationErrors: {
+            activationId: 'Enter a valid activation ID',
+          },
+        }),
+      )
+    })
+
+    it('should retrieve metric datapoints using the parsed query', async () => {
+      // Given a request with invalid query parameters
+      const req = createMockRequest({ query: validQuery })
+      const res = createMockResponse()
+      const next = jest.fn()
+
+      // When the controller view method is called
+      await controller.view(req, res, next)
+
+      // Then the metrics service should be called with the parsed query
+      expect(mockRestClient.getMetric).toHaveBeenCalledTimes(1)
+
+      // And the response should render the index page with the metric result
+      expect(mockRestClient.getMetric).toHaveBeenCalledWith({
+        metricId: 'battery-percentage',
+        activationId: '12345',
+        from: '2026-12-03T10:00:00.000Z',
+        to: '2026-12-03T11:00:00.000Z',
+        period: 'PT5M',
+      })
+    })
+
+    it('should retrieve raw metric datapoints when no period is selected', async () => {
+      // Given a request with valid query parameters
+      const req = createMockRequest({
+        query: {
+          ...validQuery,
+          period: '',
+        },
+      })
+      const res = createMockResponse()
+      const next = jest.fn()
+
+      // When the controller view method is called
+      await controller.view(req, res, next)
+
+      // Then the metrics service should be called with the raw metric query
+      expect(mockRestClient.getMetric).toHaveBeenCalledWith({
+        metricId: 'battery-percentage',
+        activationId: '12345',
+        from: '2026-12-03T10:00:00.000Z',
+        to: '2026-12-03T11:00:00.000Z',
+      })
+    })
+
+    it('should render the metric result and selected metric', async () => {
+      // Given a request with valid query parameters
+      const req = createMockRequest({ query: validQuery })
+      const res = createMockResponse()
+      const next = jest.fn()
+
+      // When the controller view method is called
+      await controller.view(req, res, next)
+
+      // Then the response should render the index page with the metric result and selected metric
+      expect(res.render).toHaveBeenCalledWith(
+        'pages/metrics/index',
+        expect.objectContaining({
+          result: metricResult,
+          selectedMetric: metrics[0],
+          validationErrors: undefined,
+        }),
+      )
+    })
+
+    it('should propagate metric retrieval errors', async () => {
+      // Given a request with valid query parameters
+      const req = createMockRequest({ query: validQuery })
+      const res = createMockResponse()
+      const next = jest.fn()
+
+      // And the api returns an error
+      mockRestClient.getMetric.mockRejectedValue(new Error('API unavailable'))
+
+      // When the controller view method is called
+      // Then the controller should throw an error
+      await expect(controller.view(req, res, next)).rejects.toThrow('API unavailable')
+
+      // Then the next function should not be called
       expect(res.render).not.toHaveBeenCalled()
     })
   })

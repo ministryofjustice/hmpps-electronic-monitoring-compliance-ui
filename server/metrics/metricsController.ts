@@ -14,6 +14,8 @@ class MetricsController {
     const submitted = req.query.view === 'true'
     const query = submitted ? this.queryParser.parse(req.query) : undefined
 
+    const result = query?.ok ? await this.metricsService.getMetric(query.data) : undefined
+
     res.render('pages/metrics/index', {
       metricOptions: this.getMetricOptions(metrics, typeof req.query.metricId === 'string' ? req.query.metricId : ''),
       periodOptions: this.getPeriodOptions(typeof req.query.period === 'string' ? req.query.period : ''),
@@ -21,6 +23,8 @@ class MetricsController {
       activationId: typeof req.query.activationId === 'string' ? req.query.activationId : '',
       from: typeof req.query.from === 'string' ? req.query.from : '',
       to: typeof req.query.to === 'string' ? req.query.to : '',
+      selectedMetric: metrics.find(metric => metric.id === result?.metricId),
+      result,
     })
   }
 
